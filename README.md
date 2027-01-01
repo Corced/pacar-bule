@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # TOGETHER2API
 
 An OpenAI-compatible relay in front of TogetherAI. Clients point at this server
@@ -44,3 +45,6 @@ curl -s localhost:8080/v1/chat/completions \
 The hashed token store (static `CLIENT_TOKENS` only for now), embeddings and
 images, per-user upstream keys, a dashboard. See the scope section of
 `AGENTS.md`.
+=======
+# pacar-bule
+>>>>>>> origin/main
