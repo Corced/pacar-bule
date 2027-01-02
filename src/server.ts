@@ -2,17 +2,18 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { Config } from "./config.ts";
 import { authenticate } from "./auth.ts";
 import { fail } from "./http.ts";
+import { createLimits, type Limits } from "./limits.ts";
 import { createUpstream } from "./upstream.ts";
 import * as health from "./routes/health.ts";
 import * as models from "./routes/models.ts";
 
 type Handler = (req: IncomingMessage, res: ServerResponse, id: string) => void | Promise<void>;
 
-export function createApp(config: Config): Server {
+export function createApp(config: Config, limits: Limits = createLimits(config)): Server {
   const upstream = createUpstream(config);
 
   // Route table only; handlers live in src/routes/.
-  // Every /v1 route runs identity first, then limit, then translate, then upstream.
+  // Every authed route runs identity, then limit, then translate, then upstream.
   const routes = new Map<string, { handler: Handler; auth: boolean }>([
     ["GET /healthz", { handler: (req, res) => health.health(req, res), auth: false }],
     ["GET /v1/models", { handler: (_req, res) => models.models(_req, res, upstream), auth: true }],
@@ -29,6 +30,19 @@ export function createApp(config: Config): Server {
       const id = authenticate(req.headers.authorization, config.clientTokens);
       if (!id) return fail(res, 401, "unauthorized", "missing or invalid bearer token");
       identity = id;
+
+      // Rate limit before spending an upstream call.
+      const verdict = limits.take(identity);
+      if (!verdict.allowed) {
+        const what = verdict.reason === "rpm" ? "requests" : "tokens";
+        return fail(
+          res,
+          429,
+          "rate_limited",
+          `rate limit reached: ${what} per window`,
+          { "retry-after": String(verdict.retryAfter) },
+        );
+      }
     }
 
     try {

@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # TOGETHER2API
 
 An OpenAI-compatible relay in front of TogetherAI. Clients point at this server
@@ -37,6 +36,7 @@ curl -s localhost:8080/v1/chat/completions \
 ## Where things live
 
 - `STATUS.md` — what actually works, in the four proof words. Start here.
+- `SKIPPED.md` — what was deliberately left out and what would make it worth adding.
 - `AGENTS.md` — the rules for changing this repo.
 - `.env.example` — every env var, by name and shape. No values.
 
@@ -45,6 +45,4 @@ curl -s localhost:8080/v1/chat/completions \
 The hashed token store (static `CLIENT_TOKENS` only for now), embeddings and
 images, per-user upstream keys, a dashboard. See the scope section of
 `AGENTS.md`.
-=======
-# pacar-bule
->>>>>>> origin/main
+
