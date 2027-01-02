@@ -3,20 +3,30 @@ import type { Config } from "./config.ts";
 import { authenticate } from "./auth.ts";
 import { fail } from "./http.ts";
 import { createLimits, type Limits } from "./limits.ts";
-import { createUpstream } from "./upstream.ts";
+import type { Bridge } from "./bridge.ts";
+import { translate } from "./translate.ts";
 import * as health from "./routes/health.ts";
 import * as models from "./routes/models.ts";
+import * as chat from "./routes/chat.ts";
 
 type Handler = (req: IncomingMessage, res: ServerResponse, id: string) => void | Promise<void>;
 
-export function createApp(config: Config, limits: Limits = createLimits(config)): Server {
-  const upstream = createUpstream(config);
-
+export function createApp(config: Config, limits: Limits = createLimits(config), bridge?: Bridge): Server {
   // Route table only; handlers live in src/routes/.
   // Every authed route runs identity, then limit, then translate, then upstream.
   const routes = new Map<string, { handler: Handler; auth: boolean }>([
     ["GET /healthz", { handler: (req, res) => health.health(req, res), auth: false }],
-    ["GET /v1/models", { handler: (_req, res) => models.models(_req, res, upstream), auth: true }],
+    ["GET /v1/models", { handler: (req, res) => models.models(req, res), auth: true }],
+    [
+      "POST /v1/chat/completions",
+      {
+        handler: async (req, res, id) => {
+          if (!bridge) return fail(res, 503, "upstream_unavailable", "chat session is not connected");
+          await chat.chat(req, res, bridge, translate, (tokens) => limits.charge(id, tokens));
+        },
+        auth: true,
+      },
+    ],
   ]);
 
   return createServer((req, res) => {

@@ -2,19 +2,31 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ConfigError, loadConfig } from "../src/config.ts";
 
-const valid = { TOGETHER_API_KEY: "k".repeat(64), CLIENT_TOKENS: "a".repeat(24), NODE_ENV: "development" };
+const valid = {
+  CLIENT_TOKENS: "a".repeat(24),
+  CHAT_PROFILE_DIR: "/tmp/chat-profile",
+  NODE_ENV: "development",
+};
 
 test("defaults fill in when optional vars are absent", () => {
   const c = loadConfig(valid);
   assert.equal(c.port, 8080);
-  assert.equal(c.togetherBaseUrl, "https://api.together.xyz/v1");
   assert.equal(c.rateLimitRpm, 60);
   assert.equal(c.logLevel, "info");
+  assert.equal(c.chatOrigin, "https://chat.together.ai");
+  assert.equal(c.chatCdpPort, 9222);
   assert.deepEqual(c.clientTokens, ["a".repeat(24)]);
 });
 
-test("a key is required", () => {
-  assert.throws(() => loadConfig({ ...valid, TOGETHER_API_KEY: "" }), ConfigError);
+test("a signed-in chat profile dir is required", () => {
+  assert.throws(() => loadConfig({ ...valid, CHAT_PROFILE_DIR: "" }), /CHAT_PROFILE_DIR/);
+});
+
+test("no API key is read; the profile is the credential", () => {
+  // A stray key in the environment must not turn into a config field.
+  const c = loadConfig({ ...valid, TOGETHER_API_KEY: "k".repeat(64) });
+  assert.equal("togetherApiKey" in c, false);
+  assert.equal("togetherBaseUrl" in c, false);
 });
 
 test("short client tokens are refused", () => {

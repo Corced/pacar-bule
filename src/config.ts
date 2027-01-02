@@ -2,8 +2,6 @@
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
 export type Config = {
-  togetherApiKey: string;
-  togetherBaseUrl: string;
   clientTokens: string[];
   tokenStorePath: string | undefined;
   rateLimitRpm: number;
@@ -11,6 +9,11 @@ export type Config = {
   port: number;
   production: boolean;
   logLevel: LogLevel;
+  chatProfileDir: string;
+  chatBrowserPath: string;
+  chatCdpPort: number;
+  chatOrigin: string;
+  chatBootWaitMs: number;
 };
 
 const LOG_LEVELS: LogLevel[] = ["debug", "info", "warn", "error"];
@@ -36,9 +39,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const problems: string[] = [];
   const production = env.NODE_ENV === "production";
 
-  const togetherApiKey = (env.TOGETHER_API_KEY ?? "").trim();
-  if (!togetherApiKey) problems.push("TOGETHER_API_KEY is required");
-
   const clientTokens = (env.CLIENT_TOKENS ?? "")
     .split(",")
     .map((t) => t.trim())
@@ -62,12 +62,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const logLevel = (env.LOG_LEVEL ?? "info") as LogLevel;
   if (!LOG_LEVELS.includes(logLevel)) problems.push(`LOG_LEVEL must be one of ${LOG_LEVELS.join(", ")}`);
 
+  const chatOrigin = (env.CHAT_ORIGIN ?? "").trim() || "https://chat.together.ai";
+  const chatCdpPort = int(env.CHAT_CDP_PORT, 9222);
+  if (Number.isNaN(chatCdpPort) || chatCdpPort < 1 || chatCdpPort > 65535) problems.push("CHAT_CDP_PORT must be an integer 1-65535");
+  const chatBootWaitMs = int(env.CHAT_BOOT_WAIT_MS, 8000);
+  if (Number.isNaN(chatBootWaitMs) || chatBootWaitMs < 0) problems.push("CHAT_BOOT_WAIT_MS must be a non-negative integer");
+  const chatProfileDir = (env.CHAT_PROFILE_DIR ?? "").trim();
+  if (!chatProfileDir) problems.push("CHAT_PROFILE_DIR is required (a signed-in Chrome profile)");
+
   if (problems.length) throw new ConfigError(problems);
 
   return {
-    // ponytail: upstream base is a copied env value, not a per-caller setting.
-    togetherApiKey,
-    togetherBaseUrl: (env.TOGETHER_BASE_URL ?? "").trim() || "https://api.together.xyz/v1",
     clientTokens,
     tokenStorePath: env.TOKEN_STORE_PATH?.trim() || undefined,
     rateLimitRpm,
@@ -75,5 +80,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port,
     production,
     logLevel,
+    chatProfileDir,
+    // ponytail: one browser binary path on this host. Per-donor browsers if pools grow.
+    chatBrowserPath: (env.CHAT_BROWSER_PATH ?? "").trim() || "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+    chatCdpPort,
+    chatOrigin,
+    chatBootWaitMs,
   };
 }

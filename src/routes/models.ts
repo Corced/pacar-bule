@@ -1,9 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { fail, json } from "../http.ts";
-import { toModelList, type Upstream } from "../upstream.ts";
+import { json } from "../http.ts";
+import { modelList } from "../translate.ts";
 
-export async function models(_req: IncomingMessage, res: ServerResponse, upstream: Upstream): Promise<void> {
-  const result = await upstream.models();
-  if (!result.ok) return fail(res, result.status, result.type, result.message);
-  json(res, 200, toModelList(result.body));
+export async function models(_req: IncomingMessage, res: ServerResponse): Promise<void> {
+  // No upstream list endpoint exists on the chat app; the registry in translate.ts is it.
+  json(res, 200, modelList());
 }
