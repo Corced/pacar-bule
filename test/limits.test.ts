@@ -5,14 +5,17 @@ import type { AddressInfo } from "node:net";
 import { createLimits } from "../src/limits.ts";
 import { loadConfig } from "../src/config.ts";
 import { createApp } from "../src/server.ts";
-import { startFakeUpstream, type FakeUpstream } from "./fake-upstream.ts";
 
-const KEY = "k".repeat(64);
 const TOKEN = "a".repeat(24);
 const OTHER = "b".repeat(24);
 
 const mkConfig = (rpm: number, tpm: number) =>
-  loadConfig({ TOGETHER_API_KEY: KEY, CLIENT_TOKENS: `${TOKEN},${OTHER}`, RATE_LIMIT_RPM: String(rpm), RATE_LIMIT_TPM: String(tpm) });
+  loadConfig({
+    CLIENT_TOKENS: `${TOKEN},${OTHER}`,
+    CHAT_PROFILE_DIR: "/tmp/chat-profile",
+    RATE_LIMIT_RPM: String(rpm),
+    RATE_LIMIT_TPM: String(tpm),
+  });
 
 let clock = 1_000_000;
 const now = () => clock;
@@ -62,15 +65,12 @@ test("identities do not share counters", () => {
 });
 
 let server: Server;
-let upstream: FakeUpstream;
 let base: string;
 
 test("HTTP: one token hits 429 with retry-after, the other token is unaffected", async () => {
-  upstream = await startFakeUpstream();
   const cfg = loadConfig({
-    TOGETHER_API_KEY: KEY,
-    TOGETHER_BASE_URL: upstream.url,
     CLIENT_TOKENS: `${TOKEN},${OTHER}`,
+    CHAT_PROFILE_DIR: "/tmp/chat-profile",
     RATE_LIMIT_RPM: "1",
     RATE_LIMIT_TPM: "100000",
     PORT: "0",
@@ -94,5 +94,4 @@ test("HTTP: one token hits 429 with retry-after, the other token is unaffected",
   for (let i = 0; i < 3; i++) assert.equal((await fetch(`${base}/healthz`)).status, 200);
 
   await new Promise<void>((r) => server.close(() => r()));
-  await upstream.close();
 });

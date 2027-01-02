@@ -6,14 +6,12 @@ bug; ordinary work in progress lives in `STATUS.md`.
 
 ## Next, in order
 
-1. `src/limits.ts` — in-memory fixed-window per identity, RPM from
-   `RATE_LIMIT_RPM`, TPM from `RATE_LIMIT_TPM`, 429 + `retry-after`. The route
-   table in `src/server.ts` already has the slot between auth and handler.
-2. `POST /v1/chat/completions`, non-stream — translate OpenAI body to the
-   upstream shape, map the reply back.
-3. `POST /v1/chat/completions`, SSE — `src/sse.ts` maps upstream events to
-   `data: <json>\n\n`, closes with `data: [DONE]\n\n`, never buffers.
-4. `POST /v1/completions`, non-stream — same path, prompt-style body.
+1. `POST /v1/completions`, non-stream — prompt-style body onto the same chat path.
+2. Donated profile pool — `CHAT_PROFILE_DIR` as a list, round-robin, drop a
+   profile on 401/429 and retry on the next. This is what "donated pools" means
+   in practice; one profile works today and is serialized.
+3. Per-caller usage accounting — the rate limiter charges a token estimate;
+   nothing reports real spend.
 
 ## Deferred
 

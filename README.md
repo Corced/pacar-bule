@@ -1,28 +1,35 @@
 # TOGETHER2API
 
-An OpenAI-compatible relay in front of TogetherAI. Clients point at this server
-with an issued token; the server holds the single Together key.
+An OpenAI-compatible relay in front of Together Chat (`chat.together.ai`).
+Clients point at this server with an issued token; the server drives one
+signed-in browser session upstream.
 
-Multi-user by design: several callers, one upstream account, per-caller limits.
+Multi-user by design: several callers, one donated session, per-caller limits.
 
 ## Endpoints (v1)
 
 | Method | Path | Notes |
 |--------|------|-------|
 | GET | `/healthz` | no auth, `{"ok":true}` |
-| GET | `/v1/models` | auth; Together's list, briefly cached |
+| GET | `/v1/models` | auth; the models the chat app serves |
 | POST | `/v1/chat/completions` | auth; SSE streaming and non-stream |
-| POST | `/v1/completions` | auth; non-stream only |
+| POST | `/v1/completions` | auth; not built yet |
 
 `Authorization: Bearer <token>` on everything except `/healthz`.
 
 ## Run
 
+The upstream needs a logged-in browser, so the credential is a Chrome profile
+directory, not a key. Sign in at `https://chat.together.ai` in a browser, close
+it fully, copy that user-data dir somewhere off-repo, and point
+`CHAT_PROFILE_DIR` at the copy. Whoever holds that dir is logged in as that
+account — treat it like a password.
+
 ```sh
-cp .env.example .env      # fill TOGETHER_API_KEY and CLIENT_TOKENS
+cp .env.example .env      # fill CHAT_PROFILE_DIR and CLIENT_TOKENS
 npm install
 npm run check
-npm run dev
+npm run dev               # launches Chrome on CHAT_PROFILE_DIR and drives it
 ```
 
 ```sh

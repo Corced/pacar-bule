@@ -9,7 +9,7 @@ let server: Server;
 let base: string;
 
 before(async () => {
-  const config = loadConfig({ TOGETHER_API_KEY: "k".repeat(64), CLIENT_TOKENS: "", PORT: "0" });
+  const config = loadConfig({ CLIENT_TOKENS: "", CHAT_PROFILE_DIR: "/tmp/chat-profile", PORT: "0" });
   server = createApp(config).listen(0);
   await new Promise((r) => server.once("listening", r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
