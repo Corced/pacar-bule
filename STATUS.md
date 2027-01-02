@@ -86,3 +86,5 @@ Append one line per run that changed a status: date, command, exit status.
 - 2027-01-02 `node src/index.ts` :18094 rpm=1 + stub :18095 → tokenA 200→429 (retry-after 60), tokenB 200→429, healthz 200.
 - 2027-01-02 `npm run check` exit 0, 36/36 tests — chat route against a stub bridge marked stub-proven.
 - 2027-01-02 `node src/index.ts` :18099 + signed-in profile, `node live-check.mjs` → non-stream 200 `RELAY_LIVE_OK`; `node live-stream.mjs` → SSE 200, 8 chunks, `[DONE]`, `STREAM_LIVE_OK` — both chat rows live-confirmed.
+- 2027-01-02 `npm run check` exit 0, 44/44 tests — pool round-robin, retire, 404 failover covered.
+- 2027-01-02 `node src/index.ts` :18099, two donor copies on :9480/:9481 → 6 calls 200, 3 requests per donor; killed :9480 → retired on CDP timeout, next calls answered by :9481; the shared account then answered empty 404 (throttled) — pool row left `unproven` for a second real donor.
