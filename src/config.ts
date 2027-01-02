@@ -9,7 +9,8 @@ export type Config = {
   port: number;
   production: boolean;
   logLevel: LogLevel;
-  chatProfileDir: string;
+  /** Donor profiles; each opens its own browser on chatCdpPort + index. */
+  chatProfileDirs: string[];
   chatBrowserPath: string;
   chatCdpPort: number;
   chatOrigin: string;
@@ -67,8 +68,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (Number.isNaN(chatCdpPort) || chatCdpPort < 1 || chatCdpPort > 65535) problems.push("CHAT_CDP_PORT must be an integer 1-65535");
   const chatBootWaitMs = int(env.CHAT_BOOT_WAIT_MS, 8000);
   if (Number.isNaN(chatBootWaitMs) || chatBootWaitMs < 0) problems.push("CHAT_BOOT_WAIT_MS must be a non-negative integer");
-  const chatProfileDir = (env.CHAT_PROFILE_DIR ?? "").trim();
-  if (!chatProfileDir) problems.push("CHAT_PROFILE_DIR is required (a signed-in Chrome profile)");
+  // Comma-separated: one signed-in Chrome profile per donor.
+  const chatProfileDirs = (env.CHAT_PROFILE_DIR ?? "")
+    .split(",")
+    .map((d) => d.trim())
+    .filter(Boolean);
+  if (chatProfileDirs.length === 0) problems.push("CHAT_PROFILE_DIR is required (one or more signed-in Chrome profiles, comma-separated)");
+  if (chatCdpPort + chatProfileDirs.length - 1 > 65535) problems.push("CHAT_CDP_PORT leaves no room for one port per profile");
 
   if (problems.length) throw new ConfigError(problems);
 
@@ -80,8 +86,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port,
     production,
     logLevel,
-    chatProfileDir,
-    // ponytail: one browser binary path on this host. Per-donor browsers if pools grow.
+    chatProfileDirs,
+    // ponytail: one browser binary path for every donor on this host.
     chatBrowserPath: (env.CHAT_BROWSER_PATH ?? "").trim() || "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
     chatCdpPort,
     chatOrigin,

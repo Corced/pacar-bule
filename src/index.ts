@@ -11,7 +11,7 @@ try {
   server.listen(config.port, () => {
     // Identity prefixes only. Never key or token values.
     console.log(
-      `together2api listening on :${config.port} (${config.production ? "production" : "development"}), ${config.clientTokens.length} client token(s), chat session on :${config.chatCdpPort}`,
+      `together2api listening on :${config.port} (${config.production ? "production" : "development"}), ${config.clientTokens.length} client token(s), ${config.chatProfileDirs.length} chat donor(s)`,
     );
   });
   for (const signal of ["SIGINT", "SIGTERM"] as const) {

@@ -7,10 +7,7 @@ bug; ordinary work in progress lives in `STATUS.md`.
 ## Next, in order
 
 1. `POST /v1/completions`, non-stream — prompt-style body onto the same chat path.
-2. Donated profile pool — `CHAT_PROFILE_DIR` as a list, round-robin, drop a
-   profile on 401/429 and retry on the next. This is what "donated pools" means
-   in practice; one profile works today and is serialized.
-3. Per-caller usage accounting — the rate limiter charges a token estimate;
+2. Per-caller usage accounting — the rate limiter charges a token estimate;
    nothing reports real spend.
 
 ## Deferred

@@ -4,7 +4,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createApp } from "../src/server.ts";
 import { loadConfig } from "../src/config.ts";
-import type { Bridge, ChatStart } from "../src/bridge.ts";
+import { createPool, type Bridge, type ChatStart, type Donor } from "../src/bridge.ts";
 
 const TOKEN = "a".repeat(24);
 const MODEL = "zai-org/GLM-5.3";
@@ -14,17 +14,45 @@ const CHUNK = (content: string, finish: string | null) =>
 /** Marks the page fetch the way the real one does: header first, then lines. */
 const fakeBridge = (status: number, lines: string[]): Bridge & { seen: unknown[] } => {
   const seen: unknown[] = [];
-  const bridge = {
+  return {
     seen,
     async chat(payload: unknown): Promise<ChatStart> {
       seen.push(payload);
-      if (status !== 200) return { ok: false, status: 502, type: "upstream_error", message: `upstream returned ${status}` };
+      if (status !== 200) return { ok: false, status: 502, type: "upstream_error", message: `upstream returned ${status}`, upstreamStatus: status };
       let i = 0;
       return { ok: true, status, next: async () => (i < lines.length ? lines[i++]! : null), close() {} };
     },
     async close() {},
   };
-  return bridge;
+};
+
+/** A donor that answers with a fixed status and records the payloads it got. */
+const fakeDonor = (name: string, statuses: number[]): Donor & { calls: number; payloads: unknown[] } => {
+  let alive = true;
+  const donor = {
+    get alive() {
+      return alive;
+    },
+    async retire() {
+      alive = false;
+    },
+    calls: 0,
+    payloads: [] as unknown[],
+    async call(payload: unknown): Promise<ChatStart> {
+      donor.calls++;
+      donor.payloads.push(payload);
+      const status = statuses[Math.min(donor.calls - 1, statuses.length - 1)]!;
+      if (status !== 200) {
+        return { ok: false, status: 502, type: "upstream_error", message: `upstream returned ${status}`, upstreamStatus: status };
+      }
+      let i = 0;
+      return { ok: true, status, next: async () => (i === 0 ? `${name}` : null), close() {} };
+    },
+    async close() {
+      alive = false;
+    },
+  };
+  return donor;
 };
 
 const start = (b?: Bridge) => {
@@ -38,6 +66,89 @@ const listen = async (s: Server): Promise<string> => {
 };
 
 const ok = [CHUNK("Hel", null), CHUNK("lo", "stop")];
+
+test("pool round-robins across live donors", async () => {
+  const a = fakeDonor("a", [200]);
+  const b = fakeDonor("b", [200]);
+  const pool = createPool([a, b]);
+  const first = await pool.chat({});
+  const second = await pool.chat({});
+  assert.equal(first.ok && (await first.next()), "a");
+  assert.equal(second.ok && (await second.next()), "b");
+  assert.equal(a.calls, 1);
+  assert.equal(b.calls, 1);
+});
+
+test("a retired donor is skipped and the call fails over to the next", async () => {
+  const dead = fakeDonor("dead", [401]);
+  const good = fakeDonor("good", [200]);
+  const pool = createPool([dead, good]);
+
+  const first = await pool.chat({});
+  assert.equal(first.ok, true);
+  assert.equal(first.ok && (await first.next()), "good");
+  assert.equal(dead.alive, false);
+
+  // Second call never touches the retired donor.
+  const second = await pool.chat({});
+  assert.equal(second.ok, true);
+  assert.equal(dead.calls, 1);
+  assert.equal(good.calls, 2);
+});
+
+test("a 404 on one donor tries the next without retiring it", async () => {
+  const throttled = fakeDonor("throttled", [404]);
+  const good = fakeDonor("good", [200]);
+  const pool = createPool([throttled, good]);
+
+  const result = await pool.chat({});
+  assert.equal(result.ok, true);
+  assert.equal(result.ok && (await result.next()), "good");
+  assert.equal(throttled.alive, true);
+  assert.equal(good.calls, 1);
+});
+
+test("a 404 on every donor is reported as 404, not 503", async () => {
+  const a = fakeDonor("a", [404]);
+  const b = fakeDonor("b", [404]);
+  const pool = createPool([a, b]);
+
+  const result = await pool.chat({});
+  assert.equal(result.ok, false);
+  assert.equal(result.ok === false && result.upstreamStatus, 404);
+  assert.equal(a.alive, true);
+  assert.equal(b.alive, true);
+});
+
+test("a transport failure fails over without retiring the donor", async () => {
+  let retired = false;
+  const flaky: Donor = {
+    alive: true,
+    async call(): Promise<ChatStart> {
+      return { ok: false, status: 502, type: "upstream_error", message: "chat session unavailable" };
+    },
+    async retire() {
+      retired = true;
+    },
+    async close() {},
+  };
+  const good = fakeDonor("good", [200]);
+  const pool = createPool([flaky, good]);
+
+  const result = await pool.chat({});
+  assert.equal(result.ok, true);
+  assert.equal(retired, false);
+  assert.equal(good.calls, 1);
+});
+
+test("a pool with every donor retired answers 503", async () => {
+  const a = fakeDonor("a", [401]);
+  const pool = createPool([a]);
+  await pool.chat({});
+  const result = await pool.chat({});
+  assert.equal(result.ok, false);
+  assert.equal(result.ok === false && result.status, 503);
+});
 
 test("no token is 401 and never reaches the bridge", async () => {
   const bridge = fakeBridge(200, ok);

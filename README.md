@@ -25,11 +25,16 @@ it fully, copy that user-data dir somewhere off-repo, and point
 `CHAT_PROFILE_DIR` at the copy. Whoever holds that dir is logged in as that
 account — treat it like a password.
 
+Several donors: give `CHAT_PROFILE_DIR` a comma-separated list. Each donor opens
+its own browser on `CHAT_CDP_PORT + index`, calls round-robin across live
+donors, and a donor whose upstream answers 401/403/429 is retired for the rest of
+the run.
+
 ```sh
 cp .env.example .env      # fill CHAT_PROFILE_DIR and CLIENT_TOKENS
 npm install
 npm run check
-npm run dev               # launches Chrome on CHAT_PROFILE_DIR and drives it
+npm run dev               # launches one Chrome per donor and drives them
 ```
 
 ```sh

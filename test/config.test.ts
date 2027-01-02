@@ -22,6 +22,17 @@ test("a signed-in chat profile dir is required", () => {
   assert.throws(() => loadConfig({ ...valid, CHAT_PROFILE_DIR: "" }), /CHAT_PROFILE_DIR/);
 });
 
+test("several donors are split on commas, one CDP port each", () => {
+  const c = loadConfig({ ...valid, CHAT_PROFILE_DIR: " /a , /b ,, /c " });
+  assert.deepEqual(c.chatProfileDirs, ["/a", "/b", "/c"]);
+  assert.equal(c.chatCdpPort, 9222);
+});
+
+test("a profile list that overruns the port range is refused", () => {
+  const dirs = Array.from({ length: 4 }, (_, i) => `/p${i}`).join(",");
+  assert.throws(() => loadConfig({ ...valid, CHAT_PROFILE_DIR: dirs, CHAT_CDP_PORT: "65534" }), /one port per profile/);
+});
+
 test("no API key is read; the profile is the credential", () => {
   // A stray key in the environment must not turn into a config field.
   const c = loadConfig({ ...valid, TOGETHER_API_KEY: "k".repeat(64) });
